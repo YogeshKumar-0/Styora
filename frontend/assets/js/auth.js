@@ -37,8 +37,8 @@ document.addEventListener("DOMContentLoaded", () => {
         e.preventDefault();
         localStorage.removeItem("loggedInUser");
         localStorage.removeItem("authToken");
-        // Cart clear nahi kar rahe taaki next login pe sync ho sake,
-        // par agar session fresh chahiye toh localStorage.clear() use karo.
+        localStorage.removeItem("shoppingCart");
+        localStorage.removeItem("cartNeedsSync");
         window.location.href = "index.html";
       });
     }

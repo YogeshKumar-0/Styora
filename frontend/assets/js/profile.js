@@ -48,6 +48,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (response.ok) {
                 const orders = await response.json();
                 renderOrders(orders);
+            } else if (response.status === 401 || response.status === 403) {
+                localStorage.removeItem('authToken');
+                localStorage.removeItem('loggedInUser');
+                ordersCardBody.innerHTML = '<p class="text-danger">Session expired. Please <a href="login.html">login again</a>.</p>';
             } else {
                 ordersCardBody.innerHTML = '<p class="text-danger">Failed to load orders. Please try again.</p>';
             }
@@ -98,6 +102,8 @@ document.addEventListener('DOMContentLoaded', () => {
             event.preventDefault();
             localStorage.removeItem('loggedInUser');
             localStorage.removeItem('authToken');
+            localStorage.removeItem('shoppingCart');
+            localStorage.removeItem('cartNeedsSync');
             window.location.href = 'index.html';
         });
     }

@@ -65,15 +65,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             console.log('Initiating payment for amount:', totalAmount);
-            const response = await fetch(`${BASE_URL}/api/payment/create-order`, {
+            const response = await fetch(`${BASE_URL}/payment/create-order`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
                 body: JSON.stringify({ amount: totalAmount })
             });
 
             if (!response.ok) {
-                if (response.status === 403) {
-                    alert('Your session has expired or the database was reset. Please login again.');
+                if (response.status === 401 || response.status === 403) {
+                    alert('Your session has expired. Please login again.');
                     localStorage.removeItem('authToken');
                     localStorage.removeItem('loggedInUser');
                     window.location.href = 'login.html';
@@ -140,14 +140,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         try {
-            const verifyRes = await fetch(`${BASE_URL}/api/payment/verify`, {
+            const verifyRes = await fetch(`${BASE_URL}/payment/verify`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
                 body: JSON.stringify(paymentResponse)
             });
 
             if (verifyRes.ok) {
-                const orderRes = await fetch(`${BASE_URL}/api/orders/place`, {
+                const orderRes = await fetch(`${BASE_URL}/orders/place`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
                     body: JSON.stringify({ address: `${address}, ${state} - ${zip}` })
@@ -156,6 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (orderRes.ok) {
                     alert('Order and Payment Successful!');
                     localStorage.removeItem('shoppingCart');
+                    localStorage.removeItem('cartNeedsSync');
                     window.location.href = 'profile.html';
                 } else {
                     alert('Payment successful, but failed to record order.');

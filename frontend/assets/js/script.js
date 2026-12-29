@@ -35,11 +35,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         window.saveCart();
 
-        // Sync with Backend if logged in
+        // Sync with Backend if logged in; mark guest additions so they merge once on login
         const token = localStorage.getItem('authToken');
         if (token) {
             try {
-                await fetch(`${BASE_URL}/cart/add`, {
+                const res = await fetch(`${BASE_URL}/cart/add`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -50,9 +50,14 @@ document.addEventListener('DOMContentLoaded', () => {
                         quantity: 1
                     })
                 });
+                if (!res.ok) {
+                    console.error('❌ Failed to sync cart item:', res.status);
+                }
             } catch (err) {
                 console.error('❌ Failed to sync cart:', err);
             }
+        } else {
+            localStorage.setItem('cartNeedsSync', 'true');
         }
     }
 
@@ -113,11 +118,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!token) return;
 
         try {
-            // First, if there's a local cart, we should upload it to the backend so items aren't lost
+            // Only upload localStorage items ONCE when they were added while logged out.
+            // Re-uploading on every page load used to add local quantities on top of DB quantities (doubling the cart).
+            const needsSync = localStorage.getItem('cartNeedsSync') === 'true';
             const localCart = JSON.parse(localStorage.getItem('shoppingCart')) || [];
-            if (localCart.length > 0) {
+            if (needsSync && localCart.length > 0) {
+                let allSynced = true;
                 for (const item of localCart) {
-                    await fetch(`${BASE_URL}/cart/add`, {
+                    const addRes = await fetch(`${BASE_URL}/cart/add`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -128,10 +136,14 @@ document.addEventListener('DOMContentLoaded', () => {
                             quantity: item.quantity
                         })
                     });
+                    if (!addRes.ok) allSynced = false;
+                }
+                if (allSynced) {
+                    localStorage.removeItem('cartNeedsSync');
                 }
             }
 
-            // Now fetch the unified cart from backend
+            // Always treat the backend DB as the single source of truth when logged in
             const response = await fetch(`${BASE_URL}/cart`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
@@ -139,6 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const backendItems = await response.json();
                 cart = backendItems.map(item => ({
                     id: item.product.id.toString(),
+                    cartItemId: item.id,
                     name: item.product.name,
                     price: item.product.price,
                     image: item.product.imageUrl,
@@ -203,27 +216,59 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Global Event Listeners ---
     if (cartItemsContainer) {
-        cartItemsContainer.addEventListener('click', (e) => {
+        cartItemsContainer.addEventListener('click', async (e) => {
             if (e.target.closest('.remove-btn')) {
                 const button = e.target.closest('.remove-btn');
                 const id = button.dataset.id;
+                const removedItem = cart.find(item => String(item.id) === String(id));
                 cart = cart.filter(item => String(item.id) !== String(id));
                 saveCart();
                 renderCartItems();
+
+                const token = localStorage.getItem('authToken');
+                if (token && removedItem && removedItem.cartItemId) {
+                    try {
+                        await fetch(`${BASE_URL}/cart/remove/${removedItem.cartItemId}`, {
+                            method: 'DELETE',
+                            headers: { 'Authorization': `Bearer ${token}` }
+                        });
+                    } catch (err) {
+                        console.error('❌ Failed to remove item from backend cart:', err);
+                    }
+                }
             }
         });
 
-        cartItemsContainer.addEventListener('change', (e) => {
+        cartItemsContainer.addEventListener('change', async (e) => {
             if (e.target.classList.contains('quantity-input')) {
                 const input = e.target;
                 const id = input.dataset.id;
                 const newQuantity = parseInt(input.value);
 
-                const itemToUpdate = cart.find(item => item.id === id);
+                const itemToUpdate = cart.find(item => String(item.id) === String(id));
                 if (itemToUpdate && newQuantity > 0) {
                     itemToUpdate.quantity = newQuantity;
                     saveCart();
                     renderCartItems();
+
+                    const token = localStorage.getItem('authToken');
+                    if (token) {
+                        try {
+                            await fetch(`${BASE_URL}/cart/update`, {
+                                method: 'PUT',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Authorization': `Bearer ${token}`
+                                },
+                                body: JSON.stringify({
+                                    productId: id,
+                                    quantity: newQuantity
+                                })
+                            });
+                        } catch (err) {
+                            console.error('❌ Failed to update cart quantity:', err);
+                        }
+                    }
                 }
             }
         });

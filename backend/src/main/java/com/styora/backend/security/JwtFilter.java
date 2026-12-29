@@ -61,7 +61,12 @@ public class JwtFilter extends OncePerRequestFilter {
         // Check it starts with "Bearer " and extract the token part
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             token = authHeader.substring(7); // Remove the "Bearer " prefix (7 characters)
-            email = jwtUtil.extractEmail(token); // Read the email from the token payload
+            try {
+                email = jwtUtil.extractEmail(token); // Read the email from the token payload
+            } catch (Exception e) {
+                // Expired or malformed token — leave request unauthenticated instead of crashing
+                email = null;
+            }
         }
 
         // Step 3: If we found an email AND no one is already authenticated in this
