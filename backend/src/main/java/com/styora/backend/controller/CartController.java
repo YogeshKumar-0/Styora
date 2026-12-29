@@ -133,8 +133,11 @@ public class CartController {
             return ResponseEntity.status(401).build();
 
         Optional<CartItem> itemOpt = cartRepository.findById(id);
-        if (itemOpt.isPresent() && itemOpt.get().getUser().getId().equals(user.getId())) {
-            cartRepository.delete(itemOpt.get());
+        if (itemOpt.isPresent()) {
+            CartItem item = itemOpt.get();
+            if (item.getUser().getId().equals(user.getId())) {
+                cartRepository.deleteById(id);
+            }
         }
         return ResponseEntity.ok(Map.of("message", "Item removed from cart"));
     }
