@@ -122,7 +122,7 @@ public class GeminiService {
     }
 
     private List<Long> getMockRecommendations(List<Product> allProducts) {
-        List<Long> ids = allProducts.stream().map(Product::getId).collect(Collectors.toList());
+        List<Long> ids = allProducts.stream().map(p -> p.getId()).collect(Collectors.toList());
         Collections.shuffle(ids);
         return ids.stream().limit(4).collect(Collectors.toList());
     }

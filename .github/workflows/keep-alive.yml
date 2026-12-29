@@ -1,0 +1,15 @@
+name: Keep Alive (Backup)
+
+on:
+  schedule:
+    # Runs every 6 hours (~120 min/month, safe even on private repos)
+    # Keeps Supabase active; for Render's 15-min sleep, also add a 10-min ping on cron-job.org
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Styora backend & Supabase
+        run: curl --fail --silent --show-error --max-time 60 https://styora-backend.onrender.com/api/health

@@ -89,6 +89,7 @@ public class SecurityConfig {
                         // ✅ PUBLIC routes — no token needed
                         .requestMatchers(
                                 "/api/auth/**", // signup and login
+                                "/api/health", // public health check for keep-alive
                                 "/h2-console/**", // H2 database browser (for development)
                                 "/api/products/**", // Anyone can browse products
                                 "/api/ai/**" // Anyone can see recommendations
